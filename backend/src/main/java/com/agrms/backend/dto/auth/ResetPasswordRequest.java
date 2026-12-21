@@ -1,0 +1,16 @@
+package com.agrms.backend.dto.auth;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record ResetPasswordRequest(
+        @NotBlank(message = "Reset token is required")
+        String token,
+
+        @NotBlank(message = "New password is required")
+        @Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters")
+        @Pattern(
+                regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s]).{8,100}$",
+                message = "Password must include uppercase, lowercase, number, and special character")
+        String newPassword) {}

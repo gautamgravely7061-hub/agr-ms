@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+tests/
+.env
+.env.*
+!.env.example
+models/*.joblib
+models/*.pkl

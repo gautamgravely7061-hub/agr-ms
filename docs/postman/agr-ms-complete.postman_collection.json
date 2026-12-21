@@ -1,0 +1,160 @@
+{
+  "info": {
+    "name": "AGR-MS Complete End-to-End API Suite",
+    "_postman_id": "a7f0e6e1-22c4-4f93-93a1-000000000015",
+    "description": "Complete Postman collection covering Health, Auth/Profile, Plots & Dashboard, Crops/Fertilizer/Irrigation, Soil, Monitoring/Images, Weather/Alerts, AI Recommendations, Reports/CSV, Notifications, and Admin Governance.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Health",
+      "item": [
+        { "name": "Backend Health", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+        { "name": "ML Service Health", "request": { "method": "GET", "url": "http://127.0.0.1:8000/health" } }
+      ]
+    },
+    {
+      "name": "02 Auth & Profile",
+      "item": [
+        {
+          "name": "Register Farmer",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json(); if(j.accessToken) pm.environment.set('farmerAccessToken', j.accessToken); if(j.refreshToken) pm.environment.set('farmerRefreshToken', j.refreshToken);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Demo Farmer\",\n  \"email\": \"{{farmerEmail}}\",\n  \"password\": \"{{farmerPassword}}\",\n  \"confirmPassword\": \"{{farmerPassword}}\",\n  \"phone\": \"9876543210\",\n  \"addressLine\": \"Plot 12, Shastri Nagar\",\n  \"district\": \"Pune\",\n  \"state\": \"Maharashtra\",\n  \"latitude\": 18.5204,\n  \"longitude\": 73.8567\n}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Farmer Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json(); if(j.accessToken) pm.environment.set('farmerAccessToken', j.accessToken); if(j.refreshToken) pm.environment.set('farmerRefreshToken', j.refreshToken);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{farmerEmail}}\",\n  \"password\": \"{{farmerPassword}}\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Get My Profile",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }], "url": "{{baseUrl}}/me/profile" }
+        }
+      ]
+    },
+    {
+      "name": "03 Plots & Dashboard",
+      "item": [
+        {
+          "name": "Create Plot",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json(); if(j.id) pm.environment.set('plotId', j.id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"plotName\": \"North Plot\",\n  \"areaValue\": 3.0,\n  \"areaUnit\": \"ACRE\",\n  \"irrigationSource\": \"Drip\"\n}" },
+            "url": "{{baseUrl}}/plots"
+          }
+        },
+        {
+          "name": "Farmer Dashboard",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }], "url": "{{baseUrl}}/farmer/dashboard" }
+        }
+      ]
+    },
+    {
+      "name": "04 Soil & Crops",
+      "item": [
+        {
+          "name": "Upsert Soil Profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"soilType\": \"LOAMY\",\n  \"baselineMoisturePct\": 40.0\n}" },
+            "url": "{{baseUrl}}/plots/{{plotId}}/soil-profile"
+          }
+        },
+        {
+          "name": "Add Soil Reading",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"ph\": 6.7,\n  \"nitrogenKgHa\": 110.0,\n  \"phosphorusKgHa\": 40.0,\n  \"potassiumKgHa\": 190.0,\n  \"moisturePct\": 38.0,\n  \"source\": \"LAB\",\n  \"measuredAt\": \"2026-12-10T09:00:00Z\"\n}" },
+            "url": "{{baseUrl}}/plots/{{plotId}}/soil-readings"
+          }
+        },
+        {
+          "name": "Create Crop",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json(); if(j.id) pm.environment.set('cropId', j.id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"plotId\": {{plotId}},\n  \"cropName\": \"Wheat\",\n  \"variety\": \"HD-2967\",\n  \"plantedAreaValue\": 2.0,\n  \"plantedAreaUnit\": \"ACRE\",\n  \"plantingDate\": \"2026-11-15\",\n  \"expectedHarvestDate\": \"2027-03-15\",\n  \"status\": \"ACTIVE\",\n  \"growthStage\": \"VEGETATIVE\"\n}" },
+            "url": "{{baseUrl}}/crops"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Weather & AI Recommendations",
+      "item": [
+        {
+          "name": "Weather Overview",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }], "url": "{{baseUrl}}/weather/overview" }
+        },
+        {
+          "name": "AI Crop Recommendation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"plotId\": {{plotId}},\n  \"season\": \"RABI\"\n}" },
+            "url": "{{baseUrl}}/recommendations/crop"
+          }
+        },
+        {
+          "name": "AI Fertilizer Guidance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"cropId\": {{cropId}}\n}" },
+            "url": "{{baseUrl}}/recommendations/fertilizer"
+          }
+        },
+        {
+          "name": "AI Irrigation Advisory",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"cropId\": {{cropId}}\n}" },
+            "url": "{{baseUrl}}/recommendations/irrigation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Reports & Notifications",
+      "item": [
+        { "name": "Crop Report JSON", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }], "url": "{{baseUrl}}/reports/crops" } },
+        { "name": "Export Crop CSV", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }], "url": "{{baseUrl}}/reports/crops/export?format=csv" } },
+        { "name": "List Notifications", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }], "url": "{{baseUrl}}/notifications" } }
+      ]
+    },
+    {
+      "name": "07 Admin Governance",
+      "item": [
+        {
+          "name": "Admin Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json(); if(j.accessToken) pm.environment.set('adminAccessToken', j.accessToken);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}" },
+            "url": "{{baseUrl}}/auth/admin/login"
+          }
+        },
+        { "name": "Admin Overview", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }], "url": "{{baseUrl}}/admin/overview" } },
+        { "name": "List Farmers", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }], "url": "{{baseUrl}}/admin/farmers" } },
+        { "name": "Audit Logs", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }], "url": "{{baseUrl}}/admin/audit-logs" } }
+      ]
+    }
+  ]
+}

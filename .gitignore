@@ -1,0 +1,50 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+**/.env
+!**/.env.example
+
+# Frontend (Node / Vite / React)
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+npm-debug.log*
+
+# Backend (Java / Maven / Spring Boot)
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.log
+uploads/
+
+# ML Service (Python / FastAPI)
+.venv/
+ml-service/.venv/
+ml-service/venv/
+ml-service/__pycache__/
+ml-service/**/__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+ml-service/models/*.pkl
+ml-service/models/*.joblib
+
+# Test & QA artifacts
+coverage/
+test-results/
+.vercel
+**/.vercel
+
+**/.venv*/

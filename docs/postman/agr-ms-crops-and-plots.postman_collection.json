@@ -1,0 +1,134 @@
+{
+  "info": {
+    "name": "AGR-MS Plots, Dashboard & Crops API",
+    "_postman_id": "a7f0e6e1-22c4-4f93-93a1-000000000006",
+    "description": "Step 05-06 Postman collection for farm plots, farmer dashboard, crops CRUD, fertilizer logs, and irrigation schedules.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get Farmer Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }],
+        "url": "{{baseUrl}}/farmer/dashboard"
+      }
+    },
+    {
+      "name": "Create Farm Plot",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.id) pm.environment.set('plotId', json.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"plotName\": \"East Irrigated Plot\",\n  \"areaValue\": 3.0,\n  \"areaUnit\": \"ACRE\",\n  \"irrigationSource\": \"Drip + Borewell\"\n}"
+        },
+        "url": "{{baseUrl}}/plots"
+      }
+    },
+    {
+      "name": "List My Plots",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }],
+        "url": "{{baseUrl}}/plots"
+      }
+    },
+    {
+      "name": "List Master Crop Options",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }],
+        "url": "{{baseUrl}}/reference/master-crops"
+      }
+    },
+    {
+      "name": "Create Crop",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.id) pm.environment.set('cropId', json.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"plotId\": {{plotId}},\n  \"cropName\": \"Wheat\",\n  \"variety\": \"HD-2967\",\n  \"plantedAreaValue\": 2.5,\n  \"plantedAreaUnit\": \"ACRE\",\n  \"plantingDate\": \"2026-11-15\",\n  \"expectedHarvestDate\": \"2027-03-15\",\n  \"status\": \"ACTIVE\",\n  \"growthStage\": \"VEGETATIVE\"\n}"
+        },
+        "url": "{{baseUrl}}/crops"
+      }
+    },
+    {
+      "name": "Search & Filter Crops",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }],
+        "url": "{{baseUrl}}/crops?search=wheat&status=ACTIVE&page=0&size=8"
+      }
+    },
+    {
+      "name": "Get Crop Detail & Timeline",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" }],
+        "url": "{{baseUrl}}/crops/{{cropId}}"
+      }
+    },
+    {
+      "name": "Add Fertilizer Log",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fertilizerName\": \"Urea\",\n  \"npkRatio\": \"46-0-0\",\n  \"quantityValue\": 40,\n  \"quantityUnit\": \"KG\",\n  \"applicationMethod\": \"Top dressing\",\n  \"appliedAt\": \"2026-12-01\"\n}"
+        },
+        "url": "{{baseUrl}}/crops/{{cropId}}/fertilizers"
+      }
+    },
+    {
+      "name": "Add Irrigation Schedule",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{farmerAccessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"scheduledDate\": \"2026-12-12\",\n  \"scheduledTime\": \"06:30:00\",\n  \"waterAmountLiters\": 1200,\n  \"irrigationMethod\": \"Drip\"\n}"
+        },
+        "url": "{{baseUrl}}/crops/{{cropId}}/irrigations"
+      }
+    }
+  ]
+}

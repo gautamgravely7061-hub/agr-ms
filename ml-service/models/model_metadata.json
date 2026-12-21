@@ -1,0 +1,60 @@
+{
+  "model_version": "rf-crop-baseline-v1",
+  "trained_at": "2026-12-14T12:14:31.782220+00:00",
+  "dataset_source": "Public Crop Recommendation CSV (PAIshanMadusha/crop-recommendation-model, 2200 rows)",
+  "dataset_license": "Public / educational dataset (check upstream repo terms before commercial redistribution)",
+  "row_count": 2200,
+  "classes": [
+    "apple",
+    "banana",
+    "blackgram",
+    "chickpea",
+    "coconut",
+    "coffee",
+    "cotton",
+    "grapes",
+    "jute",
+    "kidneybeans",
+    "lentil",
+    "maize",
+    "mango",
+    "mothbeans",
+    "mungbean",
+    "muskmelon",
+    "orange",
+    "papaya",
+    "pigeonpeas",
+    "pomegranate",
+    "rice",
+    "watermelon"
+  ],
+  "features": [
+    "N",
+    "P",
+    "K",
+    "temperature",
+    "humidity",
+    "ph",
+    "rainfall"
+  ],
+  "preprocessing": [
+    "Median imputation (SimpleImputer) for missing numeric features",
+    "StandardScaler normalization"
+  ],
+  "split": {
+    "strategy": "stratified train_test_split",
+    "test_size": 0.2,
+    "random_state": 42,
+    "train_rows": 1760,
+    "test_rows": 440
+  },
+  "metrics": {
+    "accuracy": 0.9955,
+    "macro_f1": 0.9955
+  },
+  "limitations": [
+    "Model predictions are limited to crop labels present in the training CSV.",
+    "Soil moisture, soil type, and crop rotation history are not native columns in the standard 7-feature dataset and are handled as contextual warnings.",
+    "Advisory decision support only; verify with local agronomic conditions."
+  ]
+}

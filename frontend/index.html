@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2E7D32" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="AgriSmart" />
+    <meta
+      name="description"
+      content="AgriSmart – Smart Farming and AI-Based Agriculture Management."
+    />
+    <title>AgriSmart – Smart Farming</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/icons/icon-192.png"
+    />
+    <style>
+      .boot-splash {
+        min-height: 100vh;
+        background: #f9fbe7;
+        color: #1b4332;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        text-align: center;
+        padding: 1.5rem;
+      }
+      .boot-splash img {
+        width: 84px;
+        height: 84px;
+        border-radius: 20px;
+        box-shadow: 0 10px 26px rgba(27, 67, 50, 0.16);
+      }
+      .boot-splash strong {
+        font-size: 1.25rem;
+      }
+      .boot-splash span {
+        font-size: 0.9rem;
+        color: #455c4c;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot-splash" role="status" aria-label="Loading AgriSmart">
+        <img src="/icons/icon-192.png" alt="AgriSmart" />
+        <strong>AgriSmart – Smart Farming</strong>
+        <span>Smart Farming &amp; AI-Based Agriculture Management</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
