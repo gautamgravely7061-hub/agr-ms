@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     """Runtime settings loaded from environment variables or .env."""
 
     ml_host: str = "127.0.0.1"
-    ml_port: int = 8000
+    ml_port: int = 8001
     ml_environment: str = "development"
     service_name: str = "agr-ms-ml-service"
     service_version: str = "0.2.0"

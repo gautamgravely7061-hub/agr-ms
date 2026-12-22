@@ -14,8 +14,11 @@ import com.agrms.backend.repository.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
@@ -136,12 +139,23 @@ public class RecommendationService {
                     false,
                     warnings);
         } catch (MlServiceUnavailableException ex) {
-            Map<String, Object> fallbackOut = Map.of(
-                    "status", "DEGRADED_FALLBACK",
-                    "recommendations", List.of(),
-                    "assumptions", List.of("Python ML microservice was unreachable; no statistical crop prediction generated."),
-                    "warnings", List.of(ex.getMessage(), "Verify soil pH/NPK and local seasonal suitability manually."),
-                    "disclaimer", "Degraded fallback notice because the ML microservice is temporarily offline.");
+            List<Map<String, Object>> fallbackRecs = buildDegradedCropRules(
+                    nitrogen, phosphorus, potassium, ph, temperature, rainfall, soilType, req.season(), topK);
+            String topFallbackNames = fallbackRecs.stream()
+                    .map(m -> String.valueOf(m.get("crop")))
+                    .collect(Collectors.joining(", "));
+            Map<String, Object> fallbackOut = new LinkedHashMap<>();
+            fallbackOut.put("status", "DEGRADED_FALLBACK");
+            fallbackOut.put("model_version", DEGRADED_MODEL_VERSION);
+            fallbackOut.put("is_fallback", true);
+            fallbackOut.put("recommendations", fallbackRecs);
+            fallbackOut.put("assumptions", List.of(
+                    "Python ML microservice was unreachable; no statistical ML probability scores were generated.",
+                    "Showing clearly labeled deterministic agronomic rules-based crop rankings instead."));
+            fallbackOut.put("warnings", List.of(
+                    ex.getMessage(),
+                    "Ensure Python FastAPI ML service is running and reachable from Spring Boot for Random Forest predictions."));
+            fallbackOut.put("disclaimer", "Rules-based degraded fallback output only (score omitted); not a trained ML prediction.");
 
             return persistAndReturn(
                     farmer,
@@ -150,7 +164,7 @@ public class RecommendationService {
                     RecommendationType.CROP,
                     mlReq,
                     fallbackOut,
-                    "ML service temporarily unavailable — verify soil/weather manually or retry shortly.",
+                    "ML service unavailable — rules-based fallback suggestions: " + topFallbackNames,
                     DEGRADED_MODEL_VERSION,
                     true,
                     true,
@@ -201,12 +215,31 @@ public class RecommendationService {
                     false,
                     warnings);
         } catch (MlServiceUnavailableException ex) {
-            Map<String, Object> fallbackOut = Map.of(
-                    "status", "DEGRADED_FALLBACK",
-                    "crop_name", cropName,
-                    "assumptions", List.of("Python ML advisory service was unavailable."),
-                    "warnings", List.of(ex.getMessage(), "Do not apply uncalibrated fertilizer doses; test soil NPK and consult extension guidance."),
-                    "disclaimer", "Degraded fallback notice because the ML microservice is temporarily offline.");
+            List<String> actions = new ArrayList<>();
+            if (mlReq.nitrogen() != null && mlReq.nitrogen() < 80) {
+                actions.add("Measured Nitrogen (" + mlReq.nitrogen() + " kg/ha) is relatively low; plan split nitrogen support during active growth.");
+            }
+            if (mlReq.phosphorus() != null && mlReq.phosphorus() < 30) {
+                actions.add("Measured Phosphorus (" + mlReq.phosphorus() + " kg/ha) is modest; check basal P sufficiency.");
+            }
+            if (mlReq.potassium() != null && mlReq.potassium() < 120) {
+                actions.add("Measured Potassium (" + mlReq.potassium() + " kg/ha) is below high-demand cereal/fruit bands.");
+            }
+            if (mlReq.ph() != null && (mlReq.ph() < 5.5 || mlReq.ph() > 8.0)) {
+                actions.add("Soil pH (" + mlReq.ph() + ") is outside 5.5–8.0; prioritize soil amendment before heavy synthetic dosing.");
+            }
+            if (actions.isEmpty()) {
+                actions.add("Verify soil test N, P, K and pH against local extension targets before applying synthetic fertilizers.");
+            }
+
+            Map<String, Object> fallbackOut = new LinkedHashMap<>();
+            fallbackOut.put("status", "DEGRADED_FALLBACK");
+            fallbackOut.put("crop_name", cropName);
+            fallbackOut.put("is_rules_based", true);
+            fallbackOut.put("suggested_actions", actions);
+            fallbackOut.put("assumptions", List.of("Python ML advisory service was unavailable; basic local soil thresholds applied."));
+            fallbackOut.put("warnings", List.of(ex.getMessage(), "Restart ML service on configured port for full crop-specific nutrient band evaluation."));
+            fallbackOut.put("disclaimer", "Degraded fallback notice because the ML microservice is temporarily offline.");
 
             return persistAndReturn(
                     farmer,
@@ -215,7 +248,7 @@ public class RecommendationService {
                     RecommendationType.FERTILIZER,
                     mlReq,
                     fallbackOut,
-                    "ML service unavailable — review soil test readings manually before applying fertilizer.",
+                    "ML service unavailable — basic soil pH/NPK check provided for " + cropName + ".",
                     DEGRADED_MODEL_VERSION,
                     true,
                     true,
@@ -268,13 +301,30 @@ public class RecommendationService {
                     false,
                     warnings);
         } catch (MlServiceUnavailableException ex) {
-            Map<String, Object> fallbackOut = Map.of(
-                    "status", "DEGRADED_FALLBACK",
-                    "action", "MONITOR",
-                    "crop_name", cropName,
-                    "assumptions", List.of("Python ML advisory service was unavailable."),
-                    "warnings", List.of(ex.getMessage(), "Check topsoil moisture and local rain forecast manually before irrigating."),
-                    "disclaimer", "Degraded fallback notice because the ML microservice is temporarily offline.");
+            String action = "MONITOR";
+            String note = "Inspect root-zone moisture manually before watering.";
+            List<String> rationale = new ArrayList<>();
+            if (mlReq.forecast_rain_mm() != null && mlReq.forecast_rain_mm() >= 15.0) {
+                action = "HOLD";
+                note = "Hold irrigation ahead of expected rainfall (" + mlReq.forecast_rain_mm() + " mm).";
+                rationale.add(note);
+            } else if (mlReq.soil_moisture() != null && mlReq.soil_moisture() < 30.0) {
+                action = "IRRIGATE";
+                note = "Soil moisture (" + mlReq.soil_moisture() + "%) is below 30%; irrigate during cool hours.";
+                rationale.add(note);
+            } else {
+                rationale.add("Python ML service was offline; manual field moisture check advised.");
+            }
+
+            Map<String, Object> fallbackOut = new LinkedHashMap<>();
+            fallbackOut.put("status", "DEGRADED_FALLBACK");
+            fallbackOut.put("action", action);
+            fallbackOut.put("crop_name", cropName);
+            fallbackOut.put("schedule_note", note);
+            fallbackOut.put("rationale", rationale);
+            fallbackOut.put("assumptions", List.of("Python ML advisory service was unavailable; basic moisture/rain rule applied."));
+            fallbackOut.put("warnings", List.of(ex.getMessage(), "Restart ML service on configured port for growth-stage and soil-type irrigation advisory."));
+            fallbackOut.put("disclaimer", "Degraded fallback notice because the ML microservice is temporarily offline.");
 
             return persistAndReturn(
                     farmer,
@@ -283,7 +333,7 @@ public class RecommendationService {
                     RecommendationType.IRRIGATION,
                     mlReq,
                     fallbackOut,
-                    "ML service unavailable — inspect field moisture manually before watering.",
+                    "ML service unavailable — fallback irrigation check: " + action + " (" + note + ")",
                     DEGRADED_MODEL_VERSION,
                     true,
                     true,
@@ -444,4 +494,87 @@ public class RecommendationService {
 
     private record WeatherContext(
             Double temperature, Double humidity, Double rainfall, Double forecastRainNext24h, Double forecastMaxTemp) {}
+
+    private List<Map<String, Object>> buildDegradedCropRules(
+            double nitrogen,
+            double phosphorus,
+            double potassium,
+            double ph,
+            double temperature,
+            double rainfall,
+            String soilType,
+            String season,
+            int topK) {
+        record RuleCrop(
+                String crop,
+                double phMin,
+                double phMax,
+                double tempMin,
+                double tempMax,
+                double rainMin,
+                double rainMax,
+                double minN,
+                List<String> soils,
+                List<String> seasons,
+                String note) {}
+
+        List<RuleCrop> catalog = List.of(
+                new RuleCrop("rice", 5.5, 7.0, 20, 35, 150, 300, 80, List.of("ALLUVIAL", "LOAMY", "CLAYEY"), List.of("KHARIF"), "Prefers warm temperature and high water/rainfall availability."),
+                new RuleCrop("wheat", 6.0, 7.5, 12, 25, 40, 120, 60, List.of("ALLUVIAL", "LOAMY", "BLACK"), List.of("RABI"), "Best suited for cool winter conditions and loamy/alluvial soils."),
+                new RuleCrop("maize", 5.8, 7.2, 18, 32, 60, 150, 70, List.of("LOAMY", "ALLUVIAL", "RED"), List.of("KHARIF", "RABI"), "Versatile cereal thriving in well-drained loam with adequate nitrogen."),
+                new RuleCrop("cotton", 6.0, 8.2, 21, 35, 50, 130, 50, List.of("BLACK", "ALLUVIAL", "LOAMY"), List.of("KHARIF"), "Matches deep moisture-retentive black/regur and neutral-alkaline soils."),
+                new RuleCrop("chickpea", 6.0, 7.8, 15, 28, 20, 80, 15, List.of("LOAMY", "BLACK", "SANDY", "RED"), List.of("RABI"), "Low nitrogen demand pulse well suited to dryland rabi plots."),
+                new RuleCrop("watermelon", 6.0, 7.0, 22, 36, 30, 90, 60, List.of("SANDY", "LOAMY"), List.of("ZAID"), "Warm-season crop suited to friable sandy/loamy soils."));
+
+        String soilNorm = soilType != null ? soilType.trim().toUpperCase(Locale.ROOT) : "";
+        String seasonNorm = season != null ? season.trim().toUpperCase(Locale.ROOT) : "";
+
+        record ScoredRule(int pts, RuleCrop spec, List<String> reasons) {}
+        List<ScoredRule> scored = new ArrayList<>();
+        for (RuleCrop spec : catalog) {
+            int pts = 0;
+            List<String> reasons = new ArrayList<>();
+            if (ph >= spec.phMin && ph <= spec.phMax) {
+                pts += 2;
+                reasons.add("pH " + ph + " fits range (" + spec.phMin + "–" + spec.phMax + ").");
+            }
+            if (temperature >= spec.tempMin && temperature <= spec.tempMax) {
+                pts += 2;
+                reasons.add("Temperature " + temperature + "°C fits band (" + spec.tempMin + "–" + spec.tempMax + "°C).");
+            }
+            if (rainfall >= spec.rainMin && rainfall <= spec.rainMax) {
+                pts += 2;
+                reasons.add("Rainfall " + rainfall + " mm matches water profile.");
+            }
+            if (nitrogen >= spec.minN) {
+                pts += 1;
+                reasons.add("Nitrogen (" + nitrogen + " kg/ha) meets minimum guideline (>= " + spec.minN + ").");
+            }
+            if (!soilNorm.isEmpty() && spec.soils.contains(soilNorm)) {
+                pts += 2;
+                reasons.add("Compatible with " + soilNorm + " soil.");
+            }
+            if (!seasonNorm.isEmpty() && spec.seasons.contains(seasonNorm)) {
+                pts += 2;
+                reasons.add("Suitable for " + seasonNorm + " season.");
+            }
+            reasons.add(spec.note);
+            scored.add(new ScoredRule(pts, spec, reasons));
+        }
+
+        scored.sort(Comparator.comparingInt(ScoredRule::pts).reversed());
+        int limit = Math.min(Math.max(1, topK), scored.size());
+        List<Map<String, Object>> output = new ArrayList<>();
+        for (int i = 0; i < limit; i++) {
+            ScoredRule entry = scored.get(i);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("crop", entry.spec.crop);
+            item.put("rank", i + 1);
+            item.put("score", null);
+            item.put("score_type", "rules_rank_only");
+            item.put("reasons", entry.reasons);
+            output.add(item);
+        }
+        return output;
+    }
 }

@@ -255,7 +255,7 @@ class RecommendationIntegrationTest {
         when(mlServiceClient.predictCrop(any()))
                 .thenThrow(new MlServiceUnavailableException("Read timed out"));
 
-        mockMvc.perform(post("/api/v1/recommendations/crop")
+        MvcResult fallbackRes = mockMvc.perform(post("/api/v1/recommendations/crop")
                         .header("Authorization", "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -269,12 +269,20 @@ class RecommendationIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.mlServiceUnavailable").value(true))
                 .andExpect(jsonPath("$.fallback").value(true))
-                .andExpect(jsonPath("$.modelVersion").value("backend-degraded-fallback-v1"));
+                .andExpect(jsonPath("$.modelVersion").value("backend-degraded-fallback-v1"))
+                .andReturn();
+        String fallbackOutJson = objectMapper.readTree(fallbackRes.getResponse().getContentAsString())
+                .get("outputJson").asText();
+        var fallbackTree = objectMapper.readTree(fallbackOutJson);
+        assertThat(fallbackTree.get("recommendations").size()).isGreaterThan(0);
+        assertThat(fallbackTree.get("recommendations").get(0).get("score").isNull()).isTrue();
+        assertThat(fallbackTree.get("recommendations").get(0).get("score_type").asText()).isEqualTo("rules_rank_only");
 
         // History shows all 4 persisted entries for Farmer A, 0 for Farmer B
         mockMvc.perform(get("/api/v1/recommendations/history")
                         .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.totalElements").value(4));
 
         mockMvc.perform(get("/api/v1/recommendations/history")

@@ -6,6 +6,7 @@ import com.agrms.backend.entity.enums.RecommendationType;
 import com.agrms.backend.security.AuthenticatedUser;
 import com.agrms.backend.service.RecommendationService;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -53,7 +54,8 @@ public class RecommendationController {
             @RequestParam(required = false) RecommendationType recType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(
-                recommendationService.listHistory(principal.getUserId(), recType, page, size));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore().mustRevalidate())
+                .body(recommendationService.listHistory(principal.getUserId(), recType, page, size));
     }
 }

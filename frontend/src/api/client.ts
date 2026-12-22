@@ -83,6 +83,7 @@ export async function apiFetchRaw(
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
+      cache: options.cache ?? "no-store",
       headers,
     });
   } catch {

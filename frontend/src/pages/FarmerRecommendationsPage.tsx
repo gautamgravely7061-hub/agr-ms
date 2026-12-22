@@ -122,6 +122,7 @@ export function FarmerRecommendationsPage() {
   const [humidity, setHumidity] = useState("");
   const [rainfall, setRainfall] = useState("");
   const [autoFillingPlot, setAutoFillingPlot] = useState(false);
+  const [autoFillNotice, setAutoFillNotice] = useState<string | null>(null);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<
@@ -196,6 +197,7 @@ export function FarmerRecommendationsPage() {
   const handlePlotChange = async (nextPlotId: string) => {
     setPlotId(nextPlotId);
     setFormError(null);
+    setAutoFillNotice(null);
     if (!nextPlotId) return;
 
     setAutoFillingPlot(true);
@@ -205,6 +207,9 @@ export function FarmerRecommendationsPage() {
         soilApi.getPlotSoil(id),
         weatherApi.getOverview(id, false),
       ]);
+
+      let filledSoil = false;
+      let filledWeather = false;
 
       if (soilOverview.status === "fulfilled") {
         const s = soilOverview.value;
@@ -216,18 +221,22 @@ export function FarmerRecommendationsPage() {
           if (latest.nitrogenKgHa != null) {
             setNitrogen(String(latest.nitrogenKgHa));
             clearFieldError("nitrogen");
+            filledSoil = true;
           }
           if (latest.phosphorusKgHa != null) {
             setPhosphorus(String(latest.phosphorusKgHa));
             clearFieldError("phosphorus");
+            filledSoil = true;
           }
           if (latest.potassiumKgHa != null) {
             setPotassium(String(latest.potassiumKgHa));
             clearFieldError("potassium");
+            filledSoil = true;
           }
           if (latest.ph != null) {
             setPh(String(latest.ph));
             clearFieldError("ph");
+            filledSoil = true;
           }
           if (latest.moisturePct != null) {
             setMoisture(String(latest.moisturePct));
@@ -243,15 +252,32 @@ export function FarmerRecommendationsPage() {
         if (cur.tempCurrentC != null) {
           setTemperature(String(cur.tempCurrentC));
           clearFieldError("temperature");
+          filledWeather = true;
         }
         if (cur.humidityPct != null) {
           setHumidity(String(cur.humidityPct));
           clearFieldError("humidity");
+          filledWeather = true;
         }
         if (cur.rainfallMm != null) {
           setRainfall(String(cur.rainfallMm));
           clearFieldError("rainfall");
+          filledWeather = true;
         }
+      }
+
+      if (!filledSoil || !filledWeather) {
+        const missingParts = [
+          !filledSoil ? "soil readings" : null,
+          !filledWeather ? "live weather" : null,
+        ].filter(Boolean);
+        setAutoFillNotice(
+          `Plot selected, but no saved ${missingParts.join(" or ")} found in DB yet. Enter the remaining values below or click "Load Seasonal Sample".`
+        );
+      } else {
+        setAutoFillNotice(
+          "Plot soil readings and latest weather telemetry loaded automatically."
+        );
       }
     } finally {
       setAutoFillingPlot(false);
@@ -332,6 +358,7 @@ export function FarmerRecommendationsPage() {
     setRainfall("");
     setSoilType("");
     setFormError(null);
+    setAutoFillNotice(null);
     setFieldErrors({});
   };
 
@@ -580,6 +607,9 @@ export function FarmerRecommendationsPage() {
         >
           <form onSubmit={handleSubmit} className="form-stack" noValidate>
             {formError && <ErrorState message={formError} />}
+            {autoFillNotice && (
+              <div className="ui-alert ui-alert-info">{autoFillNotice}</div>
+            )}
 
             <div className="form-grid">
               <SelectInput

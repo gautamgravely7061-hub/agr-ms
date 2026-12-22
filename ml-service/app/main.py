@@ -83,3 +83,9 @@ def recommend_irrigation_endpoint(
 ) -> IrrigationRecommendationResponse:
     """Return rules-based irrigation timing and water conservation guidance."""
     return recommend_irrigation(request)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app.main:app", host=settings.ml_host, port=settings.ml_port)
