@@ -17,8 +17,8 @@ RUN mkdir -p models && \
     python -m app.train \
       --csv data/crop_recommendation.csv \
       --model-out models/crop_model.joblib \
-      --metadata-out models/model_metadata.json \
-      --dataset-source "Public Crop Recommendation CSV (PAIshanMadusha/crop-recommendation-model, 2200 rows)"
+      --meta-out models/model_metadata.json \
+      --dataset--source "Public Crop Recommendation CSV (PAIshanMadusha/crop-recommendation-model, 2200 rows)"
 
 EXPOSE 8001
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8001}"]
