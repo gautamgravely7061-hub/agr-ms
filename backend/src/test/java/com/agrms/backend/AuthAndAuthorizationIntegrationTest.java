@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.agrms.backend.config.AdminBootstrapRunner;
 import com.agrms.backend.entity.PasswordResetTokenEntity;
 import com.agrms.backend.entity.UserEntity;
 import com.agrms.backend.entity.enums.AccountStatus;
@@ -448,5 +449,42 @@ class AuthAndAuthorizationIntegrationTest {
         assertThat(sent.getTo()).containsExactly("farmer@example.com");
         assertThat(sent.getText()).contains("https://agrismart.example.com/reset-password?token=tok123");
         assertThat(sent.getText()).contains("15 minutes");
+    }
+
+    @Test
+    void adminBootstrapSupportsAliasEnvVarsAndAdminPortalLoginWorksWithBcrypt() throws Exception {
+        String aliasEmail = "  Alias.Admin." + UUID.randomUUID() + "@Example.COM ";
+        String rawPass = "AdminAliasPass#2026";
+
+        AdminBootstrapRunner runner = new AdminBootstrapRunner(
+                userRepository, passwordEncoder, "", "", aliasEmail, rawPass);
+        runner.run();
+        // Second invocation is idempotent and does not duplicate or overwrite
+        runner.run();
+
+        String normalized = aliasEmail.trim().toLowerCase();
+        UserEntity admin = userRepository.findByEmailIgnoreCase(normalized).orElseThrow();
+        assertThat(admin.getRole()).isEqualTo(UserRole.ADMIN);
+        assertThat(admin.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(admin.isEmailVerified()).isTrue();
+        assertThat(passwordEncoder.matches(rawPass, admin.getPasswordHash())).isTrue();
+
+        MvcResult loginRes = mockMvc.perform(post("/api/v1/auth/admin/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(normalized.toUpperCase(), rawPass)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("ADMIN"))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andReturn();
+
+        String adminToken = objectMapper.readTree(loginRes.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/admin/overview")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalFarmers").isNumber());
     }
 }

@@ -35,9 +35,10 @@ export function LoginPage({ portal }: LoginPageProps) {
     setError(null);
     setSubmitting(true);
     try {
+      const normalizedEmail = email.trim();
       const response = isAdmin
-        ? await authApi.loginAdmin({ email, password })
-        : await authApi.loginFarmer({ email, password });
+        ? await authApi.loginAdmin({ email: normalizedEmail, password })
+        : await authApi.loginFarmer({ email: normalizedEmail, password });
       setAuthSession(response);
       showToast({
         variant: "success",
