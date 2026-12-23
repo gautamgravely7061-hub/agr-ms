@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "../api/authApi";
-import { ApiClientError } from "../api/client";
+import { API_BASE_URL, ApiClientError } from "../api/client";
 import { Button, Card, ErrorState, StatusBadge, TextInput } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -22,6 +22,13 @@ export function LoginPage({ portal }: LoginPageProps) {
   const [submitting, setSubmitting] = useState(false);
 
   const isAdmin = portal === "ADMIN";
+
+  useEffect(() => {
+    // Pre-warm backend (helps wake sleeping free-tier cloud instances while user enters credentials)
+    fetch(`${API_BASE_URL}/health`, { cache: "no-store" }).catch(() => {
+      // Non-blocking warm-up probe
+    });
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

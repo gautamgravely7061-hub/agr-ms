@@ -1,7 +1,23 @@
 import type { ApiErrorPayload, AuthResponse } from "../types/auth";
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
+export function resolveApiBaseUrl(raw?: string): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return "/api/v1";
+  }
+  const normalized = trimmed.replace(/\/+$/, "");
+  if (normalized.endsWith("/api/v1")) {
+    return normalized;
+  }
+  if (/^https?:\/\/[^/]+$/i.test(normalized)) {
+    return `${normalized}/api/v1`;
+  }
+  return normalized;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL
+);
 
 const STORAGE_KEY = "agrms_auth_session";
 
@@ -80,17 +96,24 @@ export async function apiFetchRaw(
   }
 
   let response: Response;
+  const fetchInit: RequestInit = {
+    ...options,
+    cache: options.cache ?? "no-store",
+    headers,
+  };
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      cache: options.cache ?? "no-store",
-      headers,
-    });
+    response = await fetch(`${API_BASE_URL}${path}`, fetchInit);
   } catch {
-    throw new ApiClientError(
-      0,
-      "Unable to reach the backend API server. Verify Spring Boot is running and accessible from this device."
-    );
+    // Retry once after a short delay in case a free-tier cloud backend is waking from sleep
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    try {
+      response = await fetch(`${API_BASE_URL}${path}`, fetchInit);
+    } catch {
+      throw new ApiClientError(
+        0,
+        `Unable to reach the backend API server (${API_BASE_URL}). If the cloud backend is waking up, please wait 30 seconds and try again.`
+      );
+    }
   }
 
   if (response.status === 401 && retryOnUnauthorized && session?.refreshToken && !path.startsWith("/auth/")) {
