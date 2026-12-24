@@ -262,8 +262,7 @@ public class AuthService {
         if (user.getRole() == UserRole.ADMIN) {
             return "Administrator";
         }
-        return farmerProfileRepository.findByUserId(user.getId())
-                .map(FarmerProfileEntity::getFullName)
+        return farmerProfileRepository.findFullNameByUserId(user.getId())
                 .orElse("Farmer");
     }
 

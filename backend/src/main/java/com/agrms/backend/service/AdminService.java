@@ -9,7 +9,10 @@ import com.agrms.backend.exception.ResourceNotFoundException;
 import com.agrms.backend.repository.*;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -58,17 +61,32 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public AdminOverviewResponse getOverview() {
+        Map<AccountStatus, Long> farmerStatusCounts = new EnumMap<>(AccountStatus.class);
+        for (Object[] row : userRepository.countGroupedByStatusForRole(UserRole.FARMER)) {
+            farmerStatusCounts.put((AccountStatus) row[0], ((Number) row[1]).longValue());
+        }
+        long activeFarmers = farmerStatusCounts.getOrDefault(AccountStatus.ACTIVE, 0L);
+        long suspendedFarmers = farmerStatusCounts.getOrDefault(AccountStatus.SUSPENDED, 0L);
+        long pendingFarmers = farmerStatusCounts.getOrDefault(AccountStatus.PENDING, 0L);
+        long totalFarmers = farmerStatusCounts.values().stream().mapToLong(Long::longValue).sum();
+
+        List<Object[]> recSummaryRows = recommendationRepository.summarizeTotalAndFallback();
+        long totalRecs = recSummaryRows.isEmpty() ? 0L : ((Number) recSummaryRows.get(0)[0]).longValue();
+        long fallbackRecs = recSummaryRows.isEmpty() || recSummaryRows.get(0)[1] == null
+                ? 0L
+                : ((Number) recSummaryRows.get(0)[1]).longValue();
+
         return new AdminOverviewResponse(
-                userRepository.countByRole(UserRole.FARMER),
-                userRepository.countByRoleAndStatus(UserRole.FARMER, AccountStatus.ACTIVE),
-                userRepository.countByRoleAndStatus(UserRole.FARMER, AccountStatus.SUSPENDED),
-                userRepository.countByRoleAndStatus(UserRole.FARMER, AccountStatus.PENDING),
+                totalFarmers,
+                activeFarmers,
+                suspendedFarmers,
+                pendingFarmers,
                 cropRepository.count(),
                 masterCropRepository.count(),
                 soilBenchmarkRepository.count(),
                 diseasePestRepository.count(),
-                recommendationRepository.count(),
-                recommendationRepository.countByFallbackTrue());
+                totalRecs,
+                fallbackRecs);
     }
 
     @Transactional(readOnly = true)
@@ -78,9 +96,38 @@ public class AdminService {
                 Math.max(0, page),
                 Math.min(50, Math.max(1, size)),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<AdminFarmerSummaryResponse> mapped = farmerProfileRepository
-                .searchFarmers(status, trimToNull(search), pageable)
-                .map(this::toFarmerSummary);
+        Page<FarmerProfileEntity> profilePage = farmerProfileRepository
+                .searchFarmers(status, trimToNull(search), pageable);
+
+        List<Long> farmerIds = profilePage.getContent().stream()
+                .map(FarmerProfileEntity::getId)
+                .toList();
+
+        Map<Long, Long> plotCounts = new HashMap<>();
+        Map<Long, Long> cropCounts = new HashMap<>();
+        Map<Long, Long> activeCropCounts = new HashMap<>();
+        Map<Long, Long> recCounts = new HashMap<>();
+
+        if (!farmerIds.isEmpty()) {
+            for (Object[] row : farmPlotRepository.countGroupedByFarmerIds(farmerIds)) {
+                plotCounts.put((Long) row[0], ((Number) row[1]).longValue());
+            }
+            for (Object[] row : cropRepository.countTotalAndActiveByFarmerIds(farmerIds)) {
+                Long fId = (Long) row[0];
+                cropCounts.put(fId, ((Number) row[1]).longValue());
+                activeCropCounts.put(fId, row[2] != null ? ((Number) row[2]).longValue() : 0L);
+            }
+            for (Object[] row : recommendationRepository.countGroupedByFarmerIds(farmerIds)) {
+                recCounts.put((Long) row[0], ((Number) row[1]).longValue());
+            }
+        }
+
+        Page<AdminFarmerSummaryResponse> mapped = profilePage.map(fp -> toFarmerSummary(
+                fp,
+                plotCounts.getOrDefault(fp.getId(), 0L),
+                cropCounts.getOrDefault(fp.getId(), 0L),
+                activeCropCounts.getOrDefault(fp.getId(), 0L),
+                recCounts.getOrDefault(fp.getId(), 0L)));
         return PagedResponse.from(mapped);
     }
 
@@ -307,11 +354,17 @@ public class AdminService {
     }
 
     private AdminFarmerSummaryResponse toFarmerSummary(FarmerProfileEntity fp) {
+        return toFarmerSummary(
+                fp,
+                farmPlotRepository.countByFarmerId(fp.getId()),
+                cropRepository.countByFarmerId(fp.getId()),
+                cropRepository.countByFarmerIdAndStatus(fp.getId(), CropStatus.ACTIVE),
+                recommendationRepository.countByFarmerId(fp.getId()));
+    }
+
+    private AdminFarmerSummaryResponse toFarmerSummary(
+            FarmerProfileEntity fp, long plots, long totalCrops, long activeCrops, long recs) {
         UserEntity u = fp.getUser();
-        long plots = farmPlotRepository.countByFarmerId(fp.getId());
-        long totalCrops = cropRepository.countByFarmerId(fp.getId());
-        long activeCrops = cropRepository.countByFarmerIdAndStatus(fp.getId(), CropStatus.ACTIVE);
-        long recs = recommendationRepository.countByFarmerId(fp.getId());
 
         return new AdminFarmerSummaryResponse(
                 u.getId(),

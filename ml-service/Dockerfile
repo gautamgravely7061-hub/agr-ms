@@ -21,4 +21,4 @@ RUN mkdir -p models && \
       --source "Public Crop Recommendation CSV (PAIshanMadusha/crop-recommendation-model, 2200 rows)"
 
 EXPOSE 8001
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8001}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8001} --workers ${WEB_CONCURRENCY:-1}"]

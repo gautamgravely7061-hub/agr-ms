@@ -10,6 +10,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,20 @@ public class ReportService {
         List<CropEntity> crops = cropRepository.findForReport(userId, status, plotId, fromDate, toDate);
         List<CropReportRow> rows = new ArrayList<>();
 
+        List<Long> cropIds = crops.stream().map(CropEntity::getId).toList();
+        Map<Long, List<FertilizerLogEntity>> fertByCrop = cropIds.isEmpty()
+                ? Map.of()
+                : fertilizerLogRepository.findByCropIdIn(cropIds).stream()
+                        .collect(Collectors.groupingBy(f -> f.getCrop().getId()));
+        Map<Long, List<IrrigationScheduleEntity>> irrigByCrop = cropIds.isEmpty()
+                ? Map.of()
+                : irrigationScheduleRepository.findByCropIdIn(cropIds).stream()
+                        .collect(Collectors.groupingBy(i -> i.getCrop().getId()));
+        Map<Long, List<CropMonitoringLogEntity>> logsByCrop = cropIds.isEmpty()
+                ? Map.of()
+                : monitoringLogRepository.findByCropIdIn(cropIds).stream()
+                        .collect(Collectors.groupingBy(l -> l.getCrop().getId()));
+
         long activeCount = 0;
         long harvestedCount = 0;
         long totalFertApps = 0;
@@ -52,20 +68,17 @@ public class ReportService {
             if (crop.getStatus() == CropStatus.ACTIVE) activeCount++;
             if (crop.getStatus() == CropStatus.HARVESTED) harvestedCount++;
 
-            List<FertilizerLogEntity> ferts =
-                    fertilizerLogRepository.findByCropIdOrderByAppliedAtDescCreatedAtDesc(crop.getId());
+            List<FertilizerLogEntity> ferts = fertByCrop.getOrDefault(crop.getId(), List.of());
             BigDecimal fertQtySum = ferts.stream()
                     .map(FertilizerLogEntity::getQuantityValue)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            List<IrrigationScheduleEntity> irrigs =
-                    irrigationScheduleRepository.findByCropIdOrderByScheduledDateAscIdAsc(crop.getId());
+            List<IrrigationScheduleEntity> irrigs = irrigByCrop.getOrDefault(crop.getId(), List.of());
             long completedIrrig = irrigs.stream()
                     .filter(i -> i.getStatus() == IrrigationStatus.COMPLETED)
                     .count();
 
-            List<CropMonitoringLogEntity> logs =
-                    monitoringLogRepository.findByCropIdOrderByObservedAtDescIdDesc(crop.getId());
+            List<CropMonitoringLogEntity> logs = logsByCrop.getOrDefault(crop.getId(), List.of());
             long diseaseOrPestCount = logs.stream()
                     .filter(l -> l.getDiseaseRef() != null
                             || (l.getDiseaseObserved() != null && !l.getDiseaseObserved().isBlank())

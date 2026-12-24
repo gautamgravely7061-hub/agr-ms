@@ -81,6 +81,28 @@ async function tryRefreshSession(): Promise<StoredSession | null> {
   return updated;
 }
 
+let lastWarmAt = 0;
+let warmInFlight: Promise<boolean> | null = null;
+
+/** Probes /health at most once every 30s to wake sleeping backends without redundant calls. */
+export async function checkBackendHealthCached(): Promise<boolean> {
+  const now = Date.now();
+  if (now - lastWarmAt < 30_000 && warmInFlight) {
+    return warmInFlight;
+  }
+  lastWarmAt = now;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  warmInFlight = fetch(`${API_BASE_URL}/health`, {
+    cache: "no-store",
+    signal: controller.signal,
+  })
+    .then((res) => res.ok)
+    .catch(() => false)
+    .finally(() => clearTimeout(timeout));
+  return warmInFlight;
+}
+
 export async function apiFetchRaw(
   path: string,
   options: RequestInit = {},
@@ -105,7 +127,7 @@ export async function apiFetchRaw(
     response = await fetch(`${API_BASE_URL}${path}`, fetchInit);
   } catch {
     // Retry once after a short delay in case a free-tier cloud backend is waking from sleep
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
     try {
       response = await fetch(`${API_BASE_URL}${path}`, fetchInit);
     } catch {

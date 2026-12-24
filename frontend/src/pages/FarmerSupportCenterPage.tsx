@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { API_BASE_URL } from "../api/client";
+import { checkBackendHealthCached } from "../api/client";
 import { farmerApi } from "../api/farmerApi";
 import { SupportAdvisoryAndFertilizerSection } from "../components/support/SupportAdvisoryAndFertilizerSection";
 import {
@@ -64,9 +64,13 @@ export function FarmerSupportCenterPage({
   };
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/health`)
-      .then((res) => setApiOnline(res.ok))
-      .catch(() => setApiOnline(false));
+    let active = true;
+    checkBackendHealthCached().then((ok) => {
+      if (active) setApiOnline(ok);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {

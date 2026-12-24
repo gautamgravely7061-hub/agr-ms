@@ -3,6 +3,7 @@ package com.agrms.backend.repository;
 import com.agrms.backend.entity.IrrigationScheduleEntity;
 import com.agrms.backend.entity.enums.IrrigationStatus;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface IrrigationScheduleRepository extends JpaRepository<IrrigationScheduleEntity, Long> {
     List<IrrigationScheduleEntity> findByCropIdOrderByScheduledDateAscIdAsc(Long cropId);
+    List<IrrigationScheduleEntity> findByCropIdIn(Collection<Long> cropIds);
     Optional<IrrigationScheduleEntity> findByIdAndCropId(Long id, Long cropId);
 
     @Query("""

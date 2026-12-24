@@ -2,6 +2,8 @@ package com.agrms.backend.repository;
 
 import com.agrms.backend.entity.RecommendationEntity;
 import com.agrms.backend.entity.enums.RecommendationType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +18,16 @@ public interface RecommendationRepository extends JpaRepository<RecommendationEn
             Long farmerId, RecommendationType recType, Pageable pageable);
     long countByFarmerId(Long farmerId);
     long countByFallbackTrue();
+
+    @Query("""
+            SELECT COUNT(r),
+                   COALESCE(SUM(CASE WHEN r.fallback = TRUE THEN 1 ELSE 0 END), 0)
+            FROM RecommendationEntity r
+            """)
+    List<Object[]> summarizeTotalAndFallback();
+
+    @Query("SELECT r.farmer.id, COUNT(r) FROM RecommendationEntity r WHERE r.farmer.id IN :farmerIds GROUP BY r.farmer.id")
+    List<Object[]> countGroupedByFarmerIds(@Param("farmerIds") Collection<Long> farmerIds);
 
     @Query(
             value = """

@@ -13,6 +13,9 @@ public interface FarmerProfileRepository extends JpaRepository<FarmerProfileEnti
     Optional<FarmerProfileEntity> findByUserId(Long userId);
     boolean existsByPhone(String phone);
 
+    @Query("SELECT fp.fullName FROM FarmerProfileEntity fp WHERE fp.user.id = :userId")
+    Optional<String> findFullNameByUserId(@Param("userId") Long userId);
+
     @Query(
             value = """
             SELECT fp FROM FarmerProfileEntity fp

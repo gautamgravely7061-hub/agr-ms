@@ -1,4 +1,4 @@
-const STATIC_CACHE = "agrismart-static-v3";
+const STATIC_CACHE = "agrismart-static-v4";
 const PRECACHE_URLS = [
   "/",
   "/index.html",

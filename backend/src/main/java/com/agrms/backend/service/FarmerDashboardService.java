@@ -7,6 +7,7 @@ import com.agrms.backend.entity.enums.CropStatus;
 import com.agrms.backend.exception.ResourceNotFoundException;
 import com.agrms.backend.repository.*;
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,8 +49,11 @@ public class FarmerDashboardService {
 
         Long farmerId = farmer.getId();
         long totalPlots = farmPlotRepository.countByFarmerId(farmerId);
-        long totalCrops = cropRepository.countByFarmerId(farmerId);
-        long activeCrops = cropRepository.countByFarmerIdAndStatus(farmerId, CropStatus.ACTIVE);
+        List<Object[]> cropCountRows = cropRepository.summarizeCountsByFarmerId(farmerId);
+        long totalCrops = cropCountRows.isEmpty() ? 0L : ((Number) cropCountRows.get(0)[0]).longValue();
+        long activeCrops = cropCountRows.isEmpty() || cropCountRows.get(0)[1] == null
+                ? 0L
+                : ((Number) cropCountRows.get(0)[1]).longValue();
         long unreadNotifications = notificationRepository.countByUserIdAndReadFalse(userId);
 
         long activeAlerts = weatherAlertRepository.countByFarmerIdAndAcknowledgedAtIsNull(farmerId);
@@ -70,7 +74,9 @@ public class FarmerDashboardService {
                 .orElse(null);
 
         SoilStatusSummary soilSummary = soilReadingRepository
-                .findTopBySoilProfilePlotFarmerIdOrderByMeasuredAtDesc(farmerId)
+                .findLatestByFarmerIdWithPlot(farmerId, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
                 .map(sr -> new SoilStatusSummary(
                         sr.getSoilProfile().getPlot().getPlotName(),
                         sr.getSoilProfile().getSoilType(),
@@ -96,7 +102,7 @@ public class FarmerDashboardService {
                 .orElse(null);
 
         List<RecentCropSummary> recentCrops = cropRepository
-                .findTop5ByFarmerIdOrderByCreatedAtDesc(farmerId)
+                .findRecentByFarmerIdWithPlot(farmerId, PageRequest.of(0, 5))
                 .stream()
                 .map(c -> new RecentCropSummary(
                         c.getId(),

@@ -109,15 +109,18 @@ export function LandingPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/health`)
+    const controller = new AbortController();
+    fetch(`${API_BASE_URL}/health`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<HealthResponse>;
       })
       .then(setHealth)
-      .catch((err) =>
-        setError(err instanceof Error ? err.message : "Backend unreachable")
-      );
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : "Backend unreachable");
+      });
+    return () => controller.abort();
   }, []);
 
   const getStartedRoute = session
@@ -136,6 +139,8 @@ export function LandingPage() {
             src="/images/hero-farm.jpg"
             alt="Sunlit terraced green agricultural farmland"
             className="home-hero-bg"
+            decoding="async"
+            fetchPriority="high"
           />
           <div className="home-hero-overlay" />
 
@@ -234,6 +239,8 @@ export function LandingPage() {
                 src="/images/soil-sprout.jpg"
                 alt="Healthy hands holding dark loamy soil with a fresh green sprout"
                 className="story-photo"
+                loading="lazy"
+                decoding="async"
               />
               <div>
                 <StatusBadge tone="primary">Soil First Precision</StatusBadge>
@@ -260,6 +267,8 @@ export function LandingPage() {
                 src="/images/smart-irrigation.jpg"
                 alt="Smart drip-irrigated green farm field at sunrise"
                 className="story-photo"
+                loading="lazy"
+                decoding="async"
               />
               <div>
                 <StatusBadge tone="warning">Climate &amp; Irrigation</StatusBadge>
